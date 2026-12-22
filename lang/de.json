@@ -1,5 +1,26 @@
 {
   "PF1WT.WoundThresholdsGrazed": "Angekratzt",
   "PF1WT.WoundThresholdsWounded": "Verwundet",
-  "PF1WT.WoundThresholdsCritical": "Kritisch"
+  "PF1WT.WoundThresholdsCritical": "Kritisch",
+  "PF1WT.Settings.woundConditions.Name": "Wundzustände anwenden",
+  "PF1WT.Settings.woundConditions.Hint": "Angekratzt, Verwundet und Kritisch anhand der verbleibenden Wundpunkte automatisch setzen und entfernen. Ist dies deaktiviert, können die Zustände weiterhin manuell gesetzt werden.",
+  "PF1WT.Settings.woundPenalties.Name": "Mali der Wundzustände",
+  "PF1WT.Settings.woundPenalties.Hint": "Mali für Angekratzt / Verwundet / Kritisch auf Angriffe, Rettungswürfe, Fertigkeitswürfe, Attributswürfe und RK. Der Malus auf die Zauberstufe ist eine Stufe niedriger.",
+  "PF1WT.Settings.woundPenalties.None": "Keine",
+  "PF1WT.Settings.woundPenalties.Normal": "Normal (-1 / -2 / -3)",
+  "PF1WT.Settings.woundPenalties.Gritty": "Hart (-2 / -4 / -6)",
+  "PF1WT.Settings.staggered.Name": "Wankend anwenden",
+  "PF1WT.Settings.staggered.Hint": "Wankend bei höchstens der Hälfte der Wundpunkte automatisch setzen und bei Erholung wieder entfernen. Manuell gesetztes Wankend wird nie entfernt.",
+  "PF1WT.Settings.fatigued.Name": "Erschöpft anwenden",
+  "PF1WT.Settings.fatigued.Hint": "Erschöpft automatisch setzen, wenn die Vitalität 0 erreicht.",
+  "PF1WT.Settings.removeFatigued.Name": "Erschöpft entfernen",
+  "PF1WT.Settings.removeFatigued.Hint": "Automatisch gesetztes Erschöpft entfernen, sobald die Vitalität wieder über 0 liegt. Benötigt \"Erschöpft anwenden\".",
+  "PF1WT.Settings.tokenBars.Name": "Zusammengefasster Token-Balken",
+  "PF1WT.Settings.tokenBars.Hint": "Wundpunkte, Vitalität und temporäre Vitalität in einem einzigen Token-Balken anzeigen.",
+  "PF1WT.Settings.tokenHudLabels.Name": "Beschriftungen im Token-HUD",
+  "PF1WT.Settings.tokenHudLabels.Hint": "Eingabefelder für Trefferpunkte, Vitalität und Wundpunkte im Token-HUD beschriften und einfärben.",
+  "PF1WT.Settings.sheetWounds.Name": "Wundpunkte auf Bögen hervorheben",
+  "PF1WT.Settings.sheetWounds.Hint": "Aktuelle Wundpunkte auf Charakterbögen anhand der Wundschwelle einfärben.",
+  "PF1WT.Settings.sheetVigor.Name": "Vitalität auf Bögen hervorheben",
+  "PF1WT.Settings.sheetVigor.Hint": "Aktuelle Vitalität auf Charakterbögen einfärben, wenn sie bei 0 liegt."
 }

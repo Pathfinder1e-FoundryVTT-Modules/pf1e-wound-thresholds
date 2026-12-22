@@ -1,34 +1,19 @@
-import {extendToken} from "./canvas/token.mjs";
-import {
-    highlightVigorThresholds,
-    highlightWoundThresholds,
-    toggleWoundThresholds
-} from "./documents/actor.mjs";
+import {registerTokenWrappers} from "./canvas/token.mjs";
+import {addTokenHudLabels} from "./canvas/token-hud.mjs";
+import {highlightSheet, onUpdateActor} from "./documents/actor.mjs";
 import {registerConditions} from "./registry/conditions.mjs";
-import {extendTokenHud} from "./canvas/token-hud.mjs";
-// import {patchCritDamage} from "./action-use/action-use.mjs";
+import {registerSettings} from "./settings.mjs";
 
-export const MODULE_NAME = "pf1e-woundThresholds";
-
-// TODO: Lib-Wrap Token extend?
-// Hooks.once("init", () => {
-//
-// });
-
-Hooks.once("pf1PostInit", () => {
-    pf1.canvas.TokenPF = extendToken(pf1.canvas.TokenPF);
-    CONFIG.Token.objectClass = pf1.canvas.TokenPF;
-    pf1.canvas.TokenHUDPF = extendTokenHud(pf1.canvas.TokenHUDPF);
-    CONFIG.Token.hudClass = pf1.canvas.TokenHUDPF;
+// The system creates its registries during its own init, before any module's init hook is called.
+// Settings are needed by the conditions, so this is the only place early enough to register them.
+Hooks.once("pf1.register.Conditions", (registry) => {
+    registerSettings();
+    registerConditions(registry);
 });
 
-Hooks.on("pf1RegisterConditions", (registry, model) => {
-    registerConditions(registry);
-})
+// Wrap after init, so that token classes replaced by other modules are covered as well
+Hooks.once("setup", registerTokenWrappers);
 
-Hooks.on("preUpdateActor", toggleWoundThresholds)
-Hooks.on("renderActorSheetPF", highlightWoundThresholds)
-Hooks.on("renderActorSheetPF", highlightVigorThresholds)
-
-// TODO: Reimplement crit patch
-// Hooks.on("pf1PreDisplayActionUse", patchCritDamage)
+Hooks.on("updateActor", onUpdateActor);
+Hooks.on("renderActorSheetPF", highlightSheet);
+Hooks.on("renderTokenHUD", addTokenHudLabels);

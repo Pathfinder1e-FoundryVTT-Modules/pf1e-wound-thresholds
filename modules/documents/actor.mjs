@@ -1,85 +1,98 @@
-export function highlightWoundThresholds(sheet, [html], data) {
-    const input = html.querySelector(`.wounds-current-input`);
+import {MODULE_ID} from "../_moduleId.mjs";
+import {getSetting, SETTINGS} from "../settings.mjs";
 
-    const woundTotal = data.system.attributes?.wounds?.max;
-    if (woundTotal === undefined) return;
+/** Conditions are updated one at a time, so that quick successive updates can't create duplicates. */
+const queue = new foundry.utils.Semaphore(1);
 
-    const woundPercentage = data.system.attributes.wounds.value / woundTotal;
-
-    let state = "healthy";
-    if (woundPercentage <= 0) {
-        state = "dead";
-    } else if (woundPercentage <= 0.5) {
-        state = "critical";
-    } else if (woundPercentage <= 0.75) {
-        state = "wounded";
-    } else if (woundPercentage < 1) {
-        state = "grazed";
-    }
-
-    input?.parentNode?.classList?.add(`wt-${state}`);
+export function usesWoundsAndVigor(actor) {
+    return game.settings.get("pf1", "healthConfig").getActorConfig(actor).rules.useWoundsAndVigor === true;
 }
 
-export function highlightVigorThresholds(sheet, [html], data) {
-    const input = html.querySelector(`.vigor-current-input`);
-    const state = data.system.attributes?.vigor?.value !== 0 ? "healthy" : "grazed";
-    input?.parentNode?.classList?.add(`wt-${state}`);
+/**
+ * @returns {"healthy"|"grazed"|"wounded"|"critical"|"dead"|null} Null if the actor has no wounds.
+ */
+export function getWoundState(actor) {
+    const wounds = actor.system.attributes?.wounds;
+    if (!(wounds?.max > 0)) return null;
+
+    const percentage = wounds.value / wounds.max;
+    if (percentage <= 0) return "dead";
+    if (percentage <= 0.5) return "critical";
+    if (percentage <= 0.75) return "wounded";
+    if (percentage < 1) return "grazed";
+    return "healthy";
 }
 
-export function toggleWoundThresholds(document, changes, options, userId) {
-    const vigorChanged = changes?.system?.attributes?.vigor;
-    const woundsChanged = changes?.system?.attributes?.wounds;
+function setHighlight(element, attribute, state) {
+    const box = element.querySelector(`[name="system.attributes.${attribute}.value"]`)?.closest(".info-box");
+    if (box && state) box.classList.add(`wt-${state}`);
+}
 
-    if (!vigorChanged && !woundsChanged) return;
+export function highlightSheet(sheet, element) {
+    const actor = sheet.actor;
+    if (!usesWoundsAndVigor(actor)) return;
 
-    let conditions = {
-        wtGrazed: false,
-        wtWounded: false,
-        wtCritical: false,
-        staggered: false,
-        fatigued: null
+    if (getSetting(SETTINGS.sheetWounds)) {
+        setHighlight(element, "wounds", getWoundState(actor));
+    }
+    if (getSetting(SETTINGS.sheetVigor)) {
+        const vigor = actor.system.attributes.vigor;
+        setHighlight(element, "vigor", vigor.max > 0 && vigor.value <= 0 ? "grazed" : "healthy");
+    }
+}
+
+/** Find the condition only if this module applied it, manually applied ones are left alone. */
+function getAutomaticEffect(actor, conditionId) {
+    return actor.effects.find((ae) => ae.statuses.has(conditionId) && ae.getFlag(MODULE_ID, "automatic"));
+}
+
+async function addAutomaticCondition(actor, conditionId) {
+    if (actor.statuses.has(conditionId)) return;
+    // The system checks immunities only for plain booleans
+    if (actor.getConditionImmunities().has(conditionId)) return;
+    await actor.setConditions({[conditionId]: {flags: {[MODULE_ID]: {automatic: true}}}});
+}
+
+async function updateConditions(actor, vigorChanged) {
+    const state = getWoundState(actor);
+    if (state === null) return;
+
+    if (getSetting(SETTINGS.woundConditions)) {
+        const conditions = {
+            wtGrazed: state === "grazed",
+            wtWounded: state === "wounded",
+            wtCritical: state === "critical"
+        };
+        const changed = Object.entries(conditions).filter(([id, active]) => actor.statuses.has(id) !== active);
+        if (changed.length) await actor.setConditions(Object.fromEntries(changed));
     }
 
-    if (vigorChanged) {
-        const newVigorValue = (vigorChanged.value || (document.system.attributes.vigor.max + vigorChanged.offset));
-        if (newVigorValue <= 0) {
-            conditions.fatigued = true;
+    if (getSetting(SETTINGS.staggered)) {
+        if (state === "critical") await addAutomaticCondition(actor, "staggered");
+        else await getAutomaticEffect(actor, "staggered")?.delete();
+    }
+
+    const vigor = actor.system.attributes.vigor;
+    if (vigorChanged && vigor.max > 0 && getSetting(SETTINGS.fatigued)) {
+        if (vigor.value <= 0) {
+            // Exhausted is the worse version of fatigued
+            if (!actor.statuses.has("exhausted")) await addAutomaticCondition(actor, "fatigued");
+        } else if (getSetting(SETTINGS.removeFatigued)) {
+            await getAutomaticEffect(actor, "fatigued")?.delete();
         }
     }
+}
 
-    if (woundsChanged) {
-        const newWoundsValue = (woundsChanged.value || (document.system.attributes.wounds.max + woundsChanged.offset));
-        const woundsTotal = woundsChanged.total || document.system.attributes.wounds.max;
+export function onUpdateActor(actor, changes, options, userId) {
+    const attributes = changes.system?.attributes;
+    const vigorChanged = !!attributes?.vigor;
+    if (!vigorChanged && !attributes?.wounds) return;
 
-        const woundPercentage = newWoundsValue / woundsTotal;
-
-        if (woundPercentage <= 0) {
-            // Do nothing
-        } else if (woundPercentage <= 0.5) {
-            conditions.staggered = true;
-            conditions.wtCritical = true;
-        } else if (woundPercentage <= 0.75) {
-            conditions.wtWounded = true;
-        } else if (woundPercentage < 1) {
-            conditions.wtGrazed = true;
-        }
+    // The condensed bar shows more than the attribute it is assigned to, which Foundry doesn't know about
+    for (const token of actor.getActiveTokens()) {
+        token.renderFlags.set({refreshBars: true});
     }
 
-    let conditionsChanged = false;
-    for (const [key, value] of Object.entries(conditions)) {
-        if (value === null) {
-            delete conditions[key];
-            continue;
-        }
-
-        if (document.system.conditions[key] !== value) {
-            conditionsChanged = true;
-        } else {
-            delete conditions[key];
-        }
-    }
-
-    if (conditionsChanged) {
-        document.setConditions(conditions);
-    }
+    if (userId !== game.user.id || !usesWoundsAndVigor(actor)) return;
+    return queue.add(updateConditions, actor, vigorChanged);
 }

@@ -1,145 +1,67 @@
-export function extendToken(Token) {
-    return class WoundThresholdToken extends Token {
-        getBarLeftSegment(data, barNumber) {
-            switch (data.attribute) {
-                case "attributes.vigor":
-                    const maxValue = Number(this.actor.system.attributes.wounds.max);
-                    const currentValue = Number(this.actor.system.attributes.wounds.value);
+import {MODULE_ID} from "../_moduleId.mjs";
+import {getSetting, SETTINGS} from "../settings.mjs";
+import {usesWoundsAndVigor} from "../documents/actor.mjs";
 
-                    return {
-                        value: currentValue,
-                        color: this._getColor(currentValue, maxValue, barNumber),
-                        max: maxValue
-                    };
+const TEMP_COLOR = 0xc0d6e4;
 
-                default:
-                    return {
-                        value: 0,
-                        max: 0,
-                        color: 0x000000
-                    };
-            }
-        }
+function getColor(value, max, barNumber, fade = 0) {
+    const percentage = max > 0 ? Math.clamp(value / max, 0, 1) : 0;
 
-        getBarRightSegment(data, barNumber) {
-            switch (data.attribute) {
-                case "attributes.hp":
-                    return {
-                        value: this.actor.system.attributes.hp.temp,
-                        color: 0xc0d6e4,
-                        max: this.actor.system.attributes.hp.temp
-                    };
-                case "attributes.vigor":
-                    return {
-                        value: this.actor.system.attributes.vigor.temp,
-                        color: 0xc0d6e4,
-                        max: this.actor.system.attributes.vigor.temp
-                    };
-                default:
-                    return {
-                        value: 0,
-                        max: 0,
-                        color: 0x000000
-                    };
-            }
-        }
+    if (barNumber === 0) return Color.fromRGBvalues(1 - percentage / 2, percentage, fade);
+    return Color.fromRGBvalues(0.5 * percentage, 0.7 * percentage, 0.5 + percentage / 2);
+}
 
-        _getColor(currentValue, maxValue, barNumber = 0, fade = 0) {
-            const currentPercentage = Math.clamp(currentValue, 0, maxValue) / maxValue;
+/**
+ * Draw wounds, vigor and temporary vigor as a single bar.
+ */
+function drawCondensedBar(token, number, bar, data) {
+    const {wounds, vigor} = token.actor.system.attributes;
+    const temp = vigor.temp || 0;
+    // Use bar data instead of the actor's, since Foundry animates it. It includes temporary vigor.
+    const vigorValue = Math.clamp(data.value - temp, 0, vigor.max);
+    const woundsValue = Math.clamp(wounds.value, 0, wounds.max);
+    const total = wounds.max + vigor.max + temp;
 
-            switch (barNumber) {
-                case 0:
-                    return Color.fromRGBvalues(1 - currentPercentage / 2, currentPercentage, fade);
+    const width = token.w;
+    const height = Math.max(canvas.dimensions.size / 12, 8) * (token.document.height >= 2 ? 1.6 : 1);
+    const borderWidth = Math.clamp(height / 8, 1, 2);
 
-                default:
-                    return Color.fromRGBvalues(0.5 * currentPercentage, 0.7 * currentPercentage, (0.5 + currentPercentage / 2));
-            }
-        }
+    bar.clear();
+    bar.lineStyle(borderWidth, 0x000000, 1.0);
+    bar.beginFill(0x000000, 0.5).drawRoundedRect(0, 0, width, height, 3);
 
-        _getBarBaseSegment(data, barNumber) {
-            let multiplier = 0;
-            switch (data.attribute) {
-                case "attributes.vigor":
-                    multiplier = 0.25;
-                    break;
+    // Every segment starts at 0 and is covered by the following, shorter ones
+    const segments = [
+        {value: temp, end: woundsValue + vigorValue + temp, color: TEMP_COLOR},
+        {value: vigorValue, end: woundsValue + vigorValue, color: getColor(vigorValue, vigor.max, number, 0.25)},
+        {value: woundsValue, end: woundsValue, color: getColor(woundsValue, wounds.max, number)}
+    ];
+    for (const {value, end, color} of segments) {
+        if (value > 0) bar.beginFill(color, 1.0).drawRoundedRect(0, 0, (end / total) * width, height, 2);
+    }
+    bar.endFill();
 
-                default:
-                    break;
-            }
+    bar.position.set(0, number === 0 ? token.h - height : 0);
+}
 
-            return {
-                value: data.value,
-                max: data.max,
-                color: this._getColor(data.value, data.max, barNumber, multiplier)
-            }
-        }
+function drawBar(wrapped, number, bar, data) {
+    const isVigor = data.attribute === "attributes.vigor";
+    const isWounds = data.attribute === "attributes.wounds";
 
-        _drawSegment(bar, style, segment, data, offset) {
-            if (!segment?.value) {
-                return;
-            }
+    if ((isVigor || isWounds) && getSetting(SETTINGS.tokenBars) && usesWoundsAndVigor(this.actor)) {
+        if (isVigor) return drawCondensedBar(this, number, bar, data);
 
-            const barEnd = Math.clamp(segment.value + offset, 0, data.max) / data.max;
-            bar
-                .beginFill(segment.color, 1.0)
-                .lineStyle(style.borderWidth, 0x000000, 1.0)
-                .drawRoundedRect(0, 0, barEnd * style.barWidth, style.barHeight, 2);
-
-            style.offset += segment.value;
-        }
-
-        _drawBorder(bar, style) {
-            bar.beginFill(0x000000, 0.5)
-                .lineStyle(style.borderWidth, 0x000000, 1.0)
-                .drawRoundedRect(0, 0, style.barWidth, style.barHeight, 3);
-        }
-
-        _drawBar(number, bar, data) {
-            if(data.attribute === "attributes.wounds") {
-                // Don't draw wounds bar
-                return;
-            }
-
-            const black = 0x000000;
-
-            // Get boost value (such as temporary hit points
-            const leftSegment = this.getBarLeftSegment(data, number);
-            const rightSegment = this.getBarRightSegment(data, number);
-            const bottomSegment = this._getBarUnderline(data);
-            const baseSegment = this._getBarBaseSegment(data, number);
-
-            data.max = Math.max(data.max, rightSegment.max + baseSegment.max + leftSegment.max);
-
-            const barHeight = Math.max(canvas.dimensions.size / 12, 8) * (this.document.height >= 2 ? 1.6 : 1);
-            let barStyle = {
-                barHeight: barHeight,
-                barWidth: this.w,
-                borderWidth: Math.clamp(barHeight / 8, 1, 2)
-            }
-
-            // Draw the bar
+        // Wounds are part of the vigor bar, if there is one
+        const other = this.document[number === 0 ? "bar2" : "bar1"];
+        if (other?.attribute === "attributes.vigor" && other.max > 0) {
             bar.clear();
-            bar.beginFill(0x000000, 0.5)
-                .lineStyle(barStyle.borderWidth, 0x000000, 1.0)
-                .drawRoundedRect(0, 0, barStyle.barWidth, barStyle.barHeight, 3);
-
-            this._drawBorder(bar, barStyle);
-
-            this._drawSegment(bar, barStyle, rightSegment, data, leftSegment.value + baseSegment.value);
-            this._drawSegment(bar, barStyle, baseSegment, data, leftSegment.value);
-            this._drawSegment(bar, barStyle, leftSegment, data, 0);
-
-            // Bottom Bar
-            this._drawSegment(bar, {
-                barHeight: barStyle.barHeight / 2,
-                barWidth: barStyle.barWidth,
-                borderWidth: barStyle.borderWidth,
-                offset: 0
-            }, bottomSegment, data);
-
-            // Set position
-            const posY = number === 0 ? this.h - barHeight : 0;
-            bar.position.set(0, posY);
+            return;
         }
     }
+
+    return wrapped(number, bar, data);
+}
+
+export function registerTokenWrappers() {
+    libWrapper.register(MODULE_ID, "CONFIG.Token.objectClass.prototype._drawBar", drawBar, "MIXED");
 }

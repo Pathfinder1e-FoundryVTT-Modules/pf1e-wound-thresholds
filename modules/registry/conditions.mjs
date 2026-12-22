@@ -1,49 +1,38 @@
 import {MODULE_ID} from "../_moduleId.mjs";
+import {getSetting, SETTINGS} from "../settings.mjs";
+
+const TRACK = "wounded";
+
+/** Ordered by severity. */
+const LEVELS = [
+    {id: "wtGrazed", name: "PF1WT.WoundThresholdsGrazed", texture: "wt-grazed.svg"},
+    {id: "wtWounded", name: "PF1WT.WoundThresholdsWounded", texture: "wt-wounded.svg"},
+    {id: "wtCritical", name: "PF1WT.WoundThresholdsCritical", texture: "wt-critical.svg"}
+];
+
+const TARGETS = ["attack", "allSavingThrows", "skills", "allChecks", "ac"];
+
+function getChanges(level, multiplier) {
+    const penalties = TARGETS.map((target) => [target, level * multiplier]);
+    // Caster level lags one step behind
+    penalties.push(["cl", (level - 1) * multiplier]);
+
+    return penalties
+        .filter(([, penalty]) => penalty > 0)
+        .map(([target, penalty]) => ({formula: `-${penalty}`, target, type: "untyped"}));
+}
 
 export function registerConditions(registry) {
-    registry.tracks.push("wounded");
+    if (!registry.tracks.includes(TRACK)) registry.tracks.push(TRACK);
 
-    const modifier = 2;
-    const offsets = {
-        cl: -2
-    };
+    const multiplier = getSetting(SETTINGS.woundPenalties);
 
-    registry.register(MODULE_ID, "wtGrazed", {
-        name: "PF1WT.WoundThresholdsGrazed",
-        texture: "modules/pf1e-wound-thresholds/icons/conditions/wt-grazed.svg",
-        mechanics: {
-            changes: ["attack", "allSavingThrows", "skills", "allChecks", "ac", "cl"].map(target => ({
-                formula: -1 * modifier * (offsets[target] || 1),
-                target: target,
-                modifier: "penalty"
-            })),
-        },
-        track: "wounded"
+    LEVELS.forEach(({id, name, texture}, index) => {
+        registry.register(MODULE_ID, id, {
+            name,
+            texture: `modules/${MODULE_ID}/icons/conditions/${texture}`,
+            mechanics: {changes: getChanges(index + 1, multiplier)},
+            track: TRACK
+        });
     });
-
-    registry.register(MODULE_ID, "wtWounded", {
-        name: "PF1WT.WoundThresholdsWounded",
-        texture: "modules/pf1e-wound-thresholds/icons/conditions/wt-wounded.svg",
-        mechanics: {
-            changes: ["attack", "allSavingThrows", "skills", "allChecks", "ac", "cl"].map(target => ({
-                formula: -2 * modifier * (offsets[target] || 1),
-                target: target,
-                modifier: "penalty"
-            })),
-        },
-        track: "wounded"
-    })
-
-    registry.register(MODULE_ID, "wtCritical", {
-        name: "PF1WT.WoundThresholdsCritical",
-        texture: "modules/pf1e-wound-thresholds/icons/conditions/wt-critical.svg",
-        mechanics: {
-            changes: ["attack", "allSavingThrows", "skills", "allChecks", "ac", "cl"].map(target => ({
-                formula: -3 * modifier * (offsets[target] || 1),
-                target: target,
-                modifier: "penalty"
-            })),
-        },
-        track: "wounded"
-    })
 }

@@ -1,46 +1,24 @@
-export function extendTokenHud(TokenHUD) {
-    return class WoundThresholdTokenHUD extends TokenHUD {
-        activateListeners(html) {
-            super.activateListeners(html);
-            this.addWTBoxLabels(html[0]);
-        }
+import {getSetting, SETTINGS} from "../settings.mjs";
 
-        _onRender(context, options) {
-            super._onRender(context, options);
-            this.addWTBoxLabels(this.element);
-        }
+const LABELS = {
+    "attributes.hp": {label: "PF1.Health.HitPoints.Label", cssClass: "hp"},
+    "attributes.vigor": {label: "PF1.Health.Vigor", cssClass: "vigor"},
+    "attributes.wounds": {label: "PF1.Health.Wounds", cssClass: "wounds"}
+};
 
-        addWTBoxLabels(html) {
-            for(let i = 1; i <= 2; i++) {
-                const name = `bar${i}`;
+export function addTokenHudLabels(hud, element) {
+    if (!getSetting(SETTINGS.tokenHudLabels)) return;
 
-                let label = null;
-                let extraClass = null;
-                switch(this.document[name].attribute) {
-                    case "attributes.vigor":
-                        label = "PF1.Vigor";
-                        extraClass = "vigor";
-                        break;
+    for (const name of ["bar1", "bar2"]) {
+        const config = LABELS[hud.document?.[name]?.attribute];
+        const bar = element.querySelector(`.attribute.${name}`);
+        // The input is missing if the actor doesn't have the attribute
+        if (!config || !bar?.querySelector("input")) continue;
 
-                    case "attributes.wounds":
-                        label = "PF1.Wounds";
-                        extraClass = "wounds";
-                        break;
-
-                    case "attributes.hp":
-                        label = "PF1.HitPoints";
-                        extraClass = "hp";
-                        break;
-                }
-
-                if(!label) continue;
-                const barHtml = html.querySelector(`.${name}`);
-                const labelHtml = document.createElement("div");
-                labelHtml.classList.add("bar-label");
-                labelHtml.innerHTML = game.i18n.localize(label);
-                barHtml.appendChild(labelHtml);
-                barHtml.classList.add(extraClass);
-            }
-        }
+        const label = document.createElement("div");
+        label.classList.add("bar-label");
+        label.textContent = game.i18n.localize(config.label);
+        bar.append(label);
+        bar.classList.add(config.cssClass);
     }
 }

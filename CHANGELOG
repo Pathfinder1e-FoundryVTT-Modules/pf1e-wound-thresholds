@@ -1,3 +1,15 @@
+## v1.2.0
+- Pathfinder1e v12/FoundryVTT v14 compatibility, older versions are no longer supported
+- Add settings to toggle individual features and choose the size of wound penalties
+- Fix caster level receiving a bonus instead of a penalty
+- Fix wound conditions being removed when only vigor changes
+- Fix updates to 0 vigor or 0 wounds being ignored
+- Fix Fatigued replacing Exhausted
+- Fix manually applied Staggered being removed by wound or vigor changes
+- Fix token class changes made by the system (low-light vision) being discarded
+- Highlight wounds and vigor on lite NPC sheets
+- Only hide the wounds token bar if there is a vigor bar
+
 ## v1.1.0
 - Pathfinder1e v11/FoundryVTT v12 compatibility
 - Improve token box rendering
